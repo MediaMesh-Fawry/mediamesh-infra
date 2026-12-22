@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: mediamesh-services
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/MediaMesh-Fawry/mediamesh-infra.git
+        revision: main
+        directories:
+          - path: services/ingestion
+  template:
+    metadata:
+      name: "{{path.basename}}"
+      namespace: argocd
+    spec:
+      project: default
+      sources:
+        - repoURL: https://github.com/MediaMesh-Fawry/mediamesh-infra.git
+          targetRevision: main
+          path: charts/mediamesh-service
+          helm:
+            releaseName: "{{path.basename}}"
+            valueFiles:
+              - "$values/{{path}}/values.yaml"
+        - repoURL: https://github.com/MediaMesh-Fawry/mediamesh-infra.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: mediamesh
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

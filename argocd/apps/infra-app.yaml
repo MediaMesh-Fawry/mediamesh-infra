@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mediamesh-infra
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/MediaMesh-Fawry/mediamesh-infra.git
+    targetRevision: main
+    path: infra
+    helm:
+      releaseName: mediamesh-infra
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mediamesh
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
