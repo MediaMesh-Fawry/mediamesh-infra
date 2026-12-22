@@ -1,0 +1,10 @@
+nameOverride: streaming
+
+image:
+  repository: ghcr.io/mediamesh-fawry/mediamesh-streaming-service
+  tag: latest
+
+service:
+  port: 8086
+
+env: {}

@@ -1,0 +1,10 @@
+nameOverride: transcoding
+
+image:
+  repository: ghcr.io/mediamesh-fawry/mediamesh-transcoding-service
+  tag: latest
+
+service:
+  port: 8085
+
+env: {}

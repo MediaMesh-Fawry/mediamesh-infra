@@ -1,0 +1,31 @@
+nameOverride: ingestion
+
+image:
+  repository: ghcr.io/mediamesh-fawry/mediamesh-ingestion-service
+  tag: latest
+
+service:
+  port: 8084
+
+otel:
+  serviceName: mediamesh-ingestion-service
+
+env:
+  DB_URL: jdbc:postgresql://postgres.mediamesh.svc.cluster.local:5432/mediamesh_ingestion
+  DB_USER: ingestion_user
+  REDIS_HOST: redis.mediamesh.svc.cluster.local
+  REDIS_PORT: "6379"
+  STORAGE_ENDPOINT: http://rustfs.mediamesh.svc.cluster.local:9000
+  STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
+  AWS_REGION: us-east-1
+  STORAGE_RAW_BUCKET: mediamesh-raw
+  STORAGE_PROCESSED_BUCKET: mediamesh-processed
+  STORAGE_PATH_STYLE: "true"
+  STORAGE_FULL_OBJECT_CHECKSUM_ENABLED: "false"
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+
+envFrom:
+  - secretRef:
+      name: shared-service-secrets
+  - secretRef:
+      name: ingestion-secrets

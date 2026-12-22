@@ -1,0 +1,10 @@
+nameOverride: library
+
+image:
+  repository: ghcr.io/mediamesh-fawry/mediamesh-library-service
+  tag: latest
+
+service:
+  port: 8083
+
+env: {}

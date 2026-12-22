@@ -1,0 +1,10 @@
+nameOverride: identity
+
+image:
+  repository: ghcr.io/mediamesh-fawry/mediamesh-identity-service
+  tag: latest
+
+service:
+  port: 8081
+
+env: {}

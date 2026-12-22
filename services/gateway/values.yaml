@@ -1,0 +1,24 @@
+nameOverride: gateway
+
+image:
+  repository: ghcr.io/mediamesh-fawry/mediamesh-gateway
+  tag: latest
+
+service:
+  port: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    # Keep long-lived SSE (transcoding progress) and WebSocket (watch parties) open
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+  hosts:
+    - host: mediamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+
+env: {}
