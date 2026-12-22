@@ -1,0 +1,6 @@
+# Never commit plaintext secrets or private keys
+secrets/.env.local
+secrets/plain/
+*.pem
+*.key
+master.key
