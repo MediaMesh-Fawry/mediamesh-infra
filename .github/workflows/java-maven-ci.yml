@@ -46,6 +46,28 @@ on:
         required: false
         type: string
         default: "test-reports"
+      gitops-repo:
+        description: "GitOps repository to update with the new image tag"
+        required: false
+        type: string
+        default: "MediaMesh-Fawry/mediamesh-infra"
+      gitops-branch:
+        description: "Target branch in the GitOps repository"
+        required: false
+        type: string
+        default: "main"
+      gitops-service-name:
+        description: "Folder name under services/ in the GitOps repo (e.g. ingestion). Leave empty to skip GitOps update."
+        required: false
+        type: string
+        default: ""
+    secrets:
+      GITOPS_APP_ID:
+        description: "GitHub App ID with contents:write access to the GitOps repository"
+        required: false
+      GITOPS_APP_PRIVATE_KEY:
+        description: "GitHub App private key (PEM) for generating short-lived installation tokens"
+        required: false
 
 jobs:
   build:
@@ -119,3 +141,63 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  update-gitops:
+    needs: docker
+    if: inputs.push-docker && inputs.gitops-service-name != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: MediaMesh-Fawry
+          repositories: mediamesh-infra
+
+      - name: Checkout GitOps repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.gitops-repo }}
+          ref: ${{ inputs.gitops-branch }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Update image tag in values.yaml
+        env:
+          SERVICE_NAME: ${{ inputs.gitops-service-name }}
+          NEW_TAG: ${{ github.sha }}
+        run: |
+          SHORT_SHA="${NEW_TAG:0:7}"
+          VALUES_FILE="services/${SERVICE_NAME}/values.yaml"
+          if [[ ! -f "$VALUES_FILE" ]]; then
+            echo "Values file not found: $VALUES_FILE" >&2
+            exit 1
+          fi
+          NEW_TAG="$SHORT_SHA" yq -i '.image.tag = strenv(NEW_TAG)' "$VALUES_FILE"
+          echo "Updated ${VALUES_FILE} -> image.tag: ${SHORT_SHA}"
+
+      - name: Commit and push GitOps update
+        env:
+          SERVICE_NAME: ${{ inputs.gitops-service-name }}
+          GITOPS_BRANCH: ${{ inputs.gitops-branch }}
+          NEW_TAG: ${{ github.sha }}
+        run: |
+          SHORT_SHA="${NEW_TAG:0:7}"
+          VALUES_FILE="services/${SERVICE_NAME}/values.yaml"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet "$VALUES_FILE"; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git add "$VALUES_FILE"
+          git commit -m "chore(${SERVICE_NAME}): update image tag to ${SHORT_SHA}"
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:${GITOPS_BRANCH}"; then
+              exit 0
+            fi
+            echo "Push conflict (attempt ${attempt}/3), rebasing..."
+            git pull --rebase origin "${GITOPS_BRANCH}"
+          done
+          exit 1
