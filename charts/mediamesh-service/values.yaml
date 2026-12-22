@@ -1,0 +1,88 @@
+replicaCount: 1
+
+nameOverride: ""
+fullnameOverride: ""
+component: microservice
+
+image:
+  repository: ghcr.io/mediamesh-fawry/mediamesh-service
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: ghcr-secret
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts: []
+  # Example:
+  # - host: mediamesh.local
+  #   paths:
+  #     - path: /
+  #       pathType: Prefix
+  tls: []
+
+jvm:
+  maxRamPercentage: "50.0"
+  extraOpts: ""
+
+otel:
+  enabled: false
+  agentImage: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.11.0
+  collectorEndpoint: http://otel-collector.observability.svc.cluster.local:4318
+  serviceName: ""
+  logsExporter: otlp
+  metricsExporter: otlp
+  tracesExporter: otlp
+
+probes:
+  liveness:
+    path: /actuator/health/liveness
+    initialDelaySeconds: 45
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    path: /actuator/health/readiness
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+prometheus:
+  scrape: true
+  path: /actuator/prometheus
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 768Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 75
+  # targetMemoryUtilizationPercentage: 80
+
+# Plain key/value env vars (non-sensitive)
+env: {}
+
+# References to existing Kubernetes Secrets or ConfigMaps (e.g. from Sealed Secrets)
+envFrom: []
+# Example:
+# - secretRef:
+#     name: ingestion-secrets
+
+# Optional extra volumes and mounts (e.g., /work for transcoding)
+extraVolumes: []
+extraVolumeMounts: []

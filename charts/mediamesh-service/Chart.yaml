@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mediamesh-service
+description: Shared Helm chart for all MediaMesh Spring Boot microservices
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
