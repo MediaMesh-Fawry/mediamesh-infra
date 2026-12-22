@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mediamesh-infra
+description: Local/in-cluster stateful infrastructure (PostgreSQL, Redis, RabbitMQ, RustFS) for MediaMesh
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

@@ -1,0 +1,124 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-script
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mediamesh-infra.labels" (dict "name" "postgres" "version" .Values.postgres.image.tag "component" "database" "release" .Release) | nindent 4 }}
+data:
+  init-dbs.sh: |
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    create_db_and_user() {
+      local db_name="$1"
+      local db_user="$2"
+      local db_pass="$3"
+
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
+        DO \$\$
+        BEGIN
+          IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '${db_user}') THEN
+            CREATE ROLE ${db_user} LOGIN PASSWORD '${db_pass}';
+          END IF;
+        END
+        \$\$;
+
+        SELECT 'CREATE DATABASE ${db_name} OWNER ${db_user}'
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${db_name}')\gexec
+
+        REVOKE ALL ON DATABASE ${db_name} FROM PUBLIC;
+        GRANT ALL PRIVILEGES ON DATABASE ${db_name} TO ${db_user};
+    EOSQL
+
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "${db_name}" <<-EOSQL
+        REVOKE ALL ON SCHEMA public FROM PUBLIC;
+        GRANT ALL ON SCHEMA public TO ${db_user};
+    EOSQL
+    }
+
+    {{- range .Values.postgres.databases }}
+    {{- $db := . }}
+    create_db_and_user {{ $db.name | quote }} {{ $db.user | quote }} "${{ "{" }}{{ $db.passwordEnv }}{{ "}" }}"
+    {{- range $db.extensions }}
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname {{ $db.name | quote }} -c "CREATE EXTENSION IF NOT EXISTS {{ . }};"
+    {{- end }}
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mediamesh-infra.labels" (dict "name" "postgres" "version" .Values.postgres.image.tag "component" "database" "release" .Release) | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        {{- include "mediamesh-infra.labels" (dict "name" "postgres" "version" .Values.postgres.image.tag "component" "database" "release" .Release) | nindent 8 }}
+    spec:
+      containers:
+        - name: postgres
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          ports:
+            - name: postgres
+              containerPort: {{ .Values.postgres.port }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.postgres.existingSecret }}
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: init-script
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init-script
+          configMap:
+            name: postgres-init-script
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mediamesh-infra.labels" (dict "name" "postgres" "version" .Values.postgres.image.tag "component" "database" "release" .Release) | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: {{ .Values.postgres.port }}
+      targetPort: {{ .Values.postgres.port }}
+{{- end }}

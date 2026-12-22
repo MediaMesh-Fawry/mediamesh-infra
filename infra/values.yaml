@@ -1,0 +1,109 @@
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  port: 5432
+  existingSecret: postgres-secrets
+  storage: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  databases:
+    - name: mediamesh_identity
+      user: identity_user
+      passwordEnv: IDENTITY_DB_PASSWORD
+    - name: mediamesh_payment
+      user: payment_user
+      passwordEnv: PAYMENT_DB_PASSWORD
+    - name: mediamesh_library
+      user: library_user
+      passwordEnv: LIBRARY_DB_PASSWORD
+      extensions:
+        - pg_trgm
+    - name: mediamesh_ingestion
+      user: ingestion_user
+      passwordEnv: INGESTION_DB_PASSWORD
+    - name: mediamesh_transcoding
+      user: transcoding_user
+      passwordEnv: TRANSCODING_DB_PASSWORD
+    - name: mediamesh_streaming
+      user: streaming_user
+      passwordEnv: STREAMING_DB_PASSWORD
+
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: 7-alpine
+    pullPolicy: IfNotPresent
+  port: 6379
+  storage: 1Gi
+  maxmemory: 184mb
+  maxmemoryPolicy: noeviction
+  appendonly: "yes"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+rabbitmq:
+  enabled: true
+  image:
+    repository: rabbitmq
+    tag: 4-management-alpine
+    pullPolicy: IfNotPresent
+  ports:
+    amqp: 5672
+    management: 15672
+  existingSecret: rabbitmq-secrets
+  storage: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+rustfs:
+  enabled: true
+  image:
+    repository: rustfs/rustfs
+    tag: latest
+    pullPolicy: IfNotPresent
+  ports:
+    s3Api: 9000
+    console: 9001
+  fsGroup: 10001
+  existingSecret: rustfs-secrets
+  storage: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  initBuckets:
+    enabled: true
+    image:
+      repository: amazon/aws-cli
+      tag: 2.24.0
+    region: us-east-1
+    buckets:
+      - mediamesh-raw
+      - mediamesh-processed
+      - mediamesh-assets
+    rawBucket: mediamesh-raw
+    corsAllowedOrigins:
+      - http://localhost:4200
+      - http://localhost:8080

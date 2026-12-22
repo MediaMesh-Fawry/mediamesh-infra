@@ -1,0 +1,77 @@
+{{- if .Values.rabbitmq.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mediamesh-infra.labels" (dict "name" "rabbitmq" "version" .Values.rabbitmq.image.tag "component" "message-broker" "release" .Release) | nindent 4 }}
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        {{- include "mediamesh-infra.labels" (dict "name" "rabbitmq" "version" .Values.rabbitmq.image.tag "component" "message-broker" "release" .Release) | nindent 8 }}
+    spec:
+      containers:
+        - name: rabbitmq
+          image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
+          imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+          ports:
+            - name: amqp
+              containerPort: {{ .Values.rabbitmq.ports.amqp }}
+            - name: management
+              containerPort: {{ .Values.rabbitmq.ports.management }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.rabbitmq.existingSecret }}
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.rabbitmq.resources | nindent 12 }}
+          volumeMounts:
+            - name: rabbitmq-data
+              mountPath: /var/lib/rabbitmq
+  volumeClaimTemplates:
+    - metadata:
+        name: rabbitmq-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: {{ .Values.rabbitmq.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mediamesh-infra.labels" (dict "name" "rabbitmq" "version" .Values.rabbitmq.image.tag "component" "message-broker" "release" .Release) | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: {{ .Values.rabbitmq.ports.amqp }}
+      targetPort: {{ .Values.rabbitmq.ports.amqp }}
+    - name: management
+      port: {{ .Values.rabbitmq.ports.management }}
+      targetPort: {{ .Values.rabbitmq.ports.management }}
+{{- end }}
